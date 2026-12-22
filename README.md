@@ -177,22 +177,22 @@ The app makes use of the `content` and `forms` OAuth scopes. You account needs t
 - **Get connected site info** Get account information for the connected site for debugging.
 ## Events
 ### Content
-- **On content created or updated** Outputs content created or updated since the previous poll.
+- **On content created or updated** Triggers for content created or updated since the previous poll.
     Advanced settings:
   - **Content types**: Limit events to selected content types.
   - **Language**: Limit events to a specific language.
   - **Published**: Limit events to published content only.
 ### Blog posts
-- **On blog posts created or updated** Outputs blog posts created or updated since the previous poll.
+- **On blog post created or updated** Triggers for blog posts created or updated since the previous poll.
 ### Pages
-- **On site pages created or updated** Outputs site pages created or updated since the previous poll.
+- **On site page created or updated** Triggers for site pages created or updated since the previous poll.
 ### Landing page
-- **On landing pages created or updated** Outputs landing pages created or updated since the previous poll.
+- **On landing page created or updated** Triggers for landing pages created or updated since the previous poll.
 ### Marketing forms
-- **On marketing forms created or updated** Outputs marketing forms created or updated since the previous poll.
+- **On marketing form created or updated** Triggers for marketing forms created or updated since the previous poll.
 ### Marketing emails
-- **On marketing emails created or updated** Outputs marketing emails created or updated since the previous poll.
-> Events use polling. Configure an interval from 5 minutes up to 7 days.
+- **On marketing email created or updated** Triggers for marketing emails created or updated since the previous poll.
+> Events use polling. Configure an interval from 5 minutes up to 7 days. Each created or updated item starts its own flight.
 ## Useful tips
 
 All actions that work with HTML files will add a meta tag to the HTML. This meta tag is named `blackbird-reference-id`. This tag is used to identify the content in the Hubspot CMS, eliminating the need to store IDs elsewhere

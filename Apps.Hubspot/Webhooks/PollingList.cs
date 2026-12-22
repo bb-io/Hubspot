@@ -11,11 +11,10 @@ using Apps.Hubspot.Models.Requests.Content;
 using Apps.Hubspot.Models.Requests.Emails;
 using Apps.Hubspot.Models.Responses;
 using Apps.Hubspot.Models.Responses.Content;
-using Apps.Hubspot.Models.Responses.Emails;
-using Apps.Hubspot.Models.Responses.Forms;
 using Apps.Hubspot.Models.Responses.Pages;
 using Apps.Hubspot.Utils.Converters;
 using Apps.Hubspot.Webhooks.Models;
+using Blackbird.Applications.Sdk.Common;
 using Blackbird.Applications.Sdk.Common.Invocation;
 using Blackbird.Applications.Sdk.Common.Polling;
 using Blackbird.Applications.Sdk.Utils.Extensions.String;
@@ -30,18 +29,18 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
     private const string UpdatedPollingEvent = "updated";
     private const string CreatedPollingEvent = "created";
 
-    [BlueprintEventDefinition(BlueprintEvent.ContentCreatedOrUpdatedMultiple)]
+    [BlueprintEventDefinition(BlueprintEvent.ContentCreatedOrUpdated)]
     [PollingEvent("On content created or updated",
         Description =
-            "Triggered at specified intervals and outputs content created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, SearchMetadataResponse>> OnContentCreatedOrUpdated(
+            "Triggered at specified intervals for content created or updated since the previous poll. Each content item starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<MetadataPollingDto>>> OnContentCreatedOrUpdated(
         PollingEventRequest<PageMemory> request, 
         [PollingEventParameter] LanguageRequest languageRequest,
         [PollingEventParameter] ContentTypesOptionalFilter contentTypesFilter)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, SearchMetadataResponse>
+            return new PollingEventResponse<PageMemory, List<MetadataPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -52,11 +51,11 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         var metadata = new List<MetadataPollingDto>();
         
         var blogPosts = await OnBlogPostsCreatedOrUpdated(request, languageRequest);
-        if (blogPosts.FlyBird && blogPosts.Result != null && blogPosts.Result.BlogPosts != null)
+        if (blogPosts.FlyBird && blogPosts.Result != null)
         {
             if(contentTypesFilter.ContentTypes == null || contentTypesFilter.ContentTypes.Contains(ContentTypes.Blog))
             {
-                metadata.AddRange(blogPosts.Result.BlogPosts.Select(x => new MetadataPollingDto
+                metadata.AddRange(blogPosts.Result.Select(x => new MetadataPollingDto
                 {
                     ContentId = x.Id,
                     Language = x.Language,
@@ -69,7 +68,9 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                     EventType = x.EventType,
                     Url = x.Url,
                     Domain = x.Domain,
-                    Slug = x.Slug
+                    Slug = x.Slug,
+                    TranslatedFromId = x.TranslatedFromId,
+                    UpdatedByUserId = x.UpdatedById
                 }));
             }
         }
@@ -79,7 +80,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         {
             if(contentTypesFilter.ContentTypes == null || contentTypesFilter.ContentTypes.Contains(ContentTypes.SitePage))
             {
-                metadata.AddRange(sitePages.Result.Pages.Select(x => new MetadataPollingDto
+                metadata.AddRange(sitePages.Result.Select(x => new MetadataPollingDto
                 {
                     ContentId = x.Id,
                     Language = x.Language,
@@ -92,7 +93,9 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                     EventType = x.EventType,
                     Url = x.Url,
                     Domain = x.Domain,
-                    Slug = x.Slug
+                    Slug = x.Slug,
+                    TranslatedFromId = x.TranslatedFromId,
+                    UpdatedByUserId = x.UpdatedById
                 }));
             }
         }
@@ -102,7 +105,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         {
             if(contentTypesFilter.ContentTypes == null || contentTypesFilter.ContentTypes.Contains(ContentTypes.LandingPage))
             {
-                metadata.AddRange(landingPages.Result.Pages.Select(x => new MetadataPollingDto
+                metadata.AddRange(landingPages.Result.Select(x => new MetadataPollingDto
                 {
                     ContentId = x.Id,
                     Language = x.Language,
@@ -115,7 +118,9 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                     EventType = x.EventType,
                     Url = x.Url,
                     Domain = x.Domain,
-                    Slug = x.Slug
+                    Slug = x.Slug,
+                    TranslatedFromId = x.TranslatedFromId,
+                    UpdatedByUserId = x.UpdatedById
                 }));
             }
         }
@@ -125,7 +130,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         {
             if(contentTypesFilter.ContentTypes == null || contentTypesFilter.ContentTypes.Contains(ContentTypes.Form))
             {
-                metadata.AddRange(marketingForms.Result.Forms.Select(x => new MetadataPollingDto
+                metadata.AddRange(marketingForms.Result.Select(x => new MetadataPollingDto
                 {
                     ContentId = x.Id,
                     Language = x.Configuration.Language,
@@ -145,7 +150,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         {
             if(contentTypesFilter.ContentTypes == null || contentTypesFilter.ContentTypes.Contains(ContentTypes.Email))
             {
-                metadata.AddRange(marketingEmails.Result.Emails.Select(x => new MetadataPollingDto
+                metadata.AddRange(marketingEmails.Result.Select(x => new MetadataPollingDto
                 {
                     ContentId = x.Id,
                     Language = x.Language,
@@ -170,18 +175,18 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         {
             FlyBird = metadata.Any(),
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new(metadata)
+            Result = metadata
         };
     }
     
-    [PollingEvent("On blog posts created or updated", Description = "Outputs blog posts created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, BlogPostsResponse>>
+    [PollingEvent("On blog post created or updated", Description = "Triggered for blog posts created or updated since the previous poll. Each blog post starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<BlogPostPollingDto>>>
         OnBlogPostsCreatedOrUpdated(PollingEventRequest<PageMemory> request,
             [PollingEventParameter] LanguageRequest languageRequest)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, BlogPostsResponse>
+            return new PollingEventResponse<PageMemory, List<BlogPostPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -199,7 +204,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         
         if(blogPosts.Count == 0)
         {
-            return new PollingEventResponse<PageMemory, BlogPostsResponse>
+            return new PollingEventResponse<PageMemory, List<BlogPostPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -207,22 +212,22 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
             };
         }
         
-        return new PollingEventResponse<PageMemory, BlogPostsResponse>
+        return new PollingEventResponse<PageMemory, List<BlogPostPollingDto>>
         {
             FlyBird = true,
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new BlogPostsResponse(blogPosts)
+            Result = blogPosts
         };
     }
 
-    [PollingEvent("On site pages created or updated", Description = "Outputs site pages created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, PagesResponse>>
+    [PollingEvent("On site page created or updated", Description = "Triggered for site pages created or updated since the previous poll. Each page starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<PagePollingDto>>>
         OnSitePageCreatedOrUpdated(PollingEventRequest<PageMemory> request,
             [PollingEventParameter] LanguageRequest languageRequest)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, PagesResponse>
+            return new PollingEventResponse<PageMemory, List<PagePollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -240,7 +245,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         
         if(pages.Count == 0)
         {
-            return new PollingEventResponse<PageMemory, PagesResponse>
+            return new PollingEventResponse<PageMemory, List<PagePollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -248,23 +253,23 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
             };
         }
         
-        return new PollingEventResponse<PageMemory, PagesResponse>
+        return new PollingEventResponse<PageMemory, List<PagePollingDto>>
         {
             FlyBird = true,
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new PagesResponse(pages)
+            Result = pages
         };
     }
 
-    [PollingEvent("On landing pages created or updated",
-        Description = "Outputs landing pages created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, PagesResponse>>
+    [PollingEvent("On landing page created or updated",
+        Description = "Triggered for landing pages created or updated since the previous poll. Each page starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<PagePollingDto>>>
         OnLandingPageCreatedOrUpdated(PollingEventRequest<PageMemory> request,
             [PollingEventParameter] LanguageRequest languageRequest)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, PagesResponse>
+            return new PollingEventResponse<PageMemory, List<PagePollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -282,7 +287,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         
         if(pages.Count == 0)
         {
-            return new PollingEventResponse<PageMemory, PagesResponse>
+            return new PollingEventResponse<PageMemory, List<PagePollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -290,23 +295,23 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
             };
         }
         
-        return new PollingEventResponse<PageMemory, PagesResponse>
+        return new PollingEventResponse<PageMemory, List<PagePollingDto>>
         {
             FlyBird = true,
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new PagesResponse(pages)
+            Result = pages
         };
     }
     
-    [PollingEvent("On marketing forms created or updated",
-        Description = "Outputs marketing forms created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, MarketingFormsResponse>>
+    [PollingEvent("On marketing form created or updated",
+        Description = "Triggered for marketing forms created or updated since the previous poll. Each form starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<MarketingFormPollingDto>>>
         OnMarketingFormsCreatedOrUpdated(PollingEventRequest<PageMemory> request,
             [PollingEventParameter] LanguageRequest languageRequest)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, MarketingFormsResponse>
+            return new PollingEventResponse<PageMemory, List<MarketingFormPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -324,7 +329,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         
         if(forms.Count == 0)
         {
-            return new PollingEventResponse<PageMemory, MarketingFormsResponse>
+            return new PollingEventResponse<PageMemory, List<MarketingFormPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -332,23 +337,23 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
             };
         }
         
-        return new PollingEventResponse<PageMemory, MarketingFormsResponse>
+        return new PollingEventResponse<PageMemory, List<MarketingFormPollingDto>>
         {
             FlyBird = true,
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new(forms)
+            Result = forms
         };
     }
 
-    [PollingEvent("On marketing emails created or updated",
-        Description = "Outputs marketing emails created or updated since the previous poll")]
-    public async Task<PollingEventResponse<PageMemory, MarketingEmailsResponse>>
+    [PollingEvent("On marketing email created or updated",
+        Description = "Triggered for marketing emails created or updated since the previous poll. Each email starts its own flight"), MultipleEvents]
+    public async Task<PollingEventResponse<PageMemory, List<MarketingEmailPollingDto>>>
         OnMarketingEmailsCreatedOrUpdated(PollingEventRequest<PageMemory> request,
             [PollingEventParameter] LanguageRequest languageRequest)
     {
         if(request.Memory is null || request.Memory.LastPollingTime is null)
         {
-            return new PollingEventResponse<PageMemory, MarketingEmailsResponse>
+            return new PollingEventResponse<PageMemory, List<MarketingEmailPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -366,7 +371,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
         
         if(emails.Count == 0)
         {
-            return new PollingEventResponse<PageMemory, MarketingEmailsResponse>
+            return new PollingEventResponse<PageMemory, List<MarketingEmailPollingDto>>
             {
                 FlyBird = false,
                 Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
@@ -374,11 +379,11 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
             };
         }
         
-        return new PollingEventResponse<PageMemory, MarketingEmailsResponse>
+        return new PollingEventResponse<PageMemory, List<MarketingEmailPollingDto>>
         {
             FlyBird = true,
             Memory = new PageMemory { LastPollingTime = DateTime.UtcNow },
-            Result = new(emails)
+            Result = emails
         };
     }
     
@@ -397,7 +402,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                 p.Translations.Keys.All(key => key != input.NotTranslatedInLanguage.ToLower())).ToList();
         }
 
-        return new ListResponse<BlogPostPollingDto>(response.Select(x => new BlogPostPollingDto(x, string.Empty)));
+        return new ListResponse<BlogPostPollingDto>(response.Select(x => new BlogPostPollingDto(x, GetEventType(input.CreatedAfter))));
     }
 
     private async Task<ListResponse<PagePollingDto>> GetAllSitePages(SearchPagesRequest input)
@@ -415,7 +420,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                 p.Translations.Keys.All(key => key != input.NotTranslatedInLanguage.ToLower())).ToList();
         }
 
-        return new ListResponse<PagePollingDto>(response.Select(x => new PagePollingDto(x, string.Empty)));
+        return new ListResponse<PagePollingDto>(response.Select(x => new PagePollingDto(x, GetEventType(input.CreatedAfter))));
     }
 
     private async Task<ListResponse<PagePollingDto>> GetAllLandingPages(SearchPagesRequest input)
@@ -433,7 +438,7 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
                 p.Translations.Keys.All(key => key != input.NotTranslatedInLanguage.ToLower())).ToList();
         }
 
-        return new ListResponse<PagePollingDto>(response.Select(x => new PagePollingDto(x, string.Empty)));
+        return new ListResponse<PagePollingDto>(response.Select(x => new PagePollingDto(x, GetEventType(input.CreatedAfter))));
     }
     
     public async Task<ListResponse<MarketingFormPollingDto>> GetAllMarketingForms(TimeFilterRequest input)
@@ -474,6 +479,9 @@ public class PollingList(InvocationContext invocationContext) : HubSpotInvocable
 
         var result = await Client.Paginate<MarketingEmailDto>(request);
 
-        return new ListResponse<MarketingEmailPollingDto>(result.Select(x => new MarketingEmailPollingDto(x, string.Empty)));
+        return new ListResponse<MarketingEmailPollingDto>(result.Select(x => new MarketingEmailPollingDto(x, GetEventType(input.CreatedAfter))));
     }
+
+    private static string GetEventType(DateTime? createdAfter) =>
+        createdAfter.HasValue ? CreatedPollingEvent : UpdatedPollingEvent;
 }

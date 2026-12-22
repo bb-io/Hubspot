@@ -39,6 +39,9 @@ public class PagePollingDto : PageDto
         FooterHtml = pageDto.FooterHtml;
         Name = pageDto.Name;
         TranslatedFromId = pageDto.TranslatedFromId;
+        Query = pageDto.Query;
+        abStatus = pageDto.abStatus;
+        abTestId = pageDto.abTestId;
         EventType = eventType;
     }
 }
