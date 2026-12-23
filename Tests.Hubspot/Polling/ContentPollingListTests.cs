@@ -79,11 +79,10 @@ public class ContentPollingListTests : TestBase
         if (response.FlyBird)
         {
             Assert.IsNotNull(response.Result);
-            Assert.IsNotNull(response.Result.Items);
-            Assert.IsTrue(response.Result.Items.Any());
+            Assert.IsTrue(response.Result.Any());
             
-            Console.WriteLine($"Found content items: {response.Result.Items.Count}");
-            foreach (var item in response.Result.Items.Take(5)) // Log first 5 items
+            Console.WriteLine($"Found content items: {response.Result.Count}");
+            foreach (var item in response.Result.Take(5)) // Log first 5 items
             {
                 Console.WriteLine($"Item: {item.ContentId}, Type: {item.Type}, Title: {item.Title}, Updated: {item.UpdatedAt}");
             }
@@ -123,12 +122,11 @@ public class ContentPollingListTests : TestBase
         if (response.FlyBird)
         {
             Assert.IsNotNull(response.Result);
-            Assert.IsNotNull(response.Result.Items);
-            Assert.IsTrue(response.Result.Items.All(m => m.Type == ContentTypes.Blog), 
+            Assert.IsTrue(response.Result.All(m => m.Type == ContentTypes.Blog), 
                 "All returned content should be blogs");
             
-            Console.WriteLine($"Found blog items: {response.Result.Items.Count}");
-            foreach (var item in response.Result.Items.Take(5))
+            Console.WriteLine($"Found blog items: {response.Result.Count}");
+            foreach (var item in response.Result.Take(5))
             {
                 Console.WriteLine($"Blog: {item.ContentId}, Title: {item.Title}, Updated: {item.UpdatedAt}");
             }
@@ -168,12 +166,11 @@ public class ContentPollingListTests : TestBase
         if (response.FlyBird)
         {
             Assert.IsNotNull(response.Result);
-            Assert.IsNotNull(response.Result.Items);
-            Assert.IsTrue(response.Result.Items.All(m => m.Published), 
+            Assert.IsTrue(response.Result.All(m => m.Published), 
                 "All returned content should be published");
             
-            Console.WriteLine($"Found published items: {response.Result.Items.Count}");
-            foreach (var item in response.Result.Items.Take(5))
+            Console.WriteLine($"Found published items: {response.Result.Count}");
+            foreach (var item in response.Result.Take(5))
             {
                 Console.WriteLine($"Published Item: {item.ContentId}, Type: {item.Type}, Title: {item.Title}");
             }
@@ -213,13 +210,12 @@ public class ContentPollingListTests : TestBase
         if (response.FlyBird)
         {
             Assert.IsNotNull(response.Result);
-            Assert.IsNotNull(response.Result.Items);
-            Assert.IsTrue(response.Result.Items.All(m => 
+            Assert.IsTrue(response.Result.All(m => 
                 m.Type == ContentTypes.Blog || m.Type == ContentTypes.Email), 
                 "All returned content should be blogs or emails");
             
-            Console.WriteLine($"Found filtered items: {response.Result.Items.Count}");
-            foreach (var item in response.Result.Items.Take(5))
+            Console.WriteLine($"Found filtered items: {response.Result.Count}");
+            foreach (var item in response.Result.Take(5))
             {
                 Console.WriteLine($"Filtered Item: {item.ContentId}, Type: {item.Type}, Title: {item.Title}");
             }
